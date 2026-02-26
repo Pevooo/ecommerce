@@ -202,16 +202,28 @@ class ECommerceApp {
             }
             .link a:hover { color: #a78bfa; }
 
-            /* ── Hero ── */
-            .hero {
-                background: linear-gradient(135deg, rgba(99,102,241,.12), rgba(168,85,247,.08));
-                border: 1px solid rgba(99,102,241,.15);
-                border-radius: 24px; padding: 48px 40px; margin-bottom: 40px;
-                display: flex; align-items: center; gap: 40px;
-                overflow: hidden; position: relative;
+            /* ── Hero Slider ── */
+            .hero-slider {
+                position: relative;
+                border-radius: 24px;
+                margin-bottom: 40px;
+                overflow: hidden;
                 animation: fadeUp .5s ease-out;
             }
-            .hero::before {
+            .hero-track {
+                display: flex;
+                transition: transform 0.6s cubic-bezier(.77,0,.18,1);
+                will-change: transform;
+            }
+            .hero-slide {
+                min-width: 100%; box-sizing: border-box;
+                background: linear-gradient(135deg, rgba(99,102,241,.12), rgba(168,85,247,.08));
+                border: 1px solid rgba(99,102,241,.15);
+                border-radius: 24px; padding: 48px 40px;
+                display: flex; align-items: center; gap: 40px;
+                position: relative;
+            }
+            .hero-slide::before {
                 content: ''; position: absolute; top: -50%; right: -20%;
                 width: 400px; height: 400px;
                 background: radial-gradient(circle, rgba(99,102,241,.2), transparent 70%);
@@ -229,6 +241,32 @@ class ECommerceApp {
                 width: 280px; height: 200px; object-fit: cover; border-radius: 16px;
                 box-shadow: 0 20px 50px rgba(0,0,0,.5);
                 z-index: 1;
+            }
+            /* Slider arrows */
+            .hero-arrow {
+                position: absolute; top: 50%; transform: translateY(-50%);
+                z-index: 10; background: rgba(24,24,27,.7); border: 1px solid rgba(99,102,241,.25);
+                color: #e4e4e7; width: 40px; height: 40px; border-radius: 50%;
+                display: flex; align-items: center; justify-content: center;
+                cursor: pointer; font-size: 18px; transition: all .25s;
+                backdrop-filter: blur(8px);
+            }
+            .hero-arrow:hover { background: rgba(99,102,241,.35); border-color: rgba(99,102,241,.5); }
+            .hero-arrow.prev { left: 16px; }
+            .hero-arrow.next { right: 16px; }
+            /* Slider dots */
+            .hero-dots {
+                position: absolute; bottom: 16px; left: 50%;
+                transform: translateX(-50%); display: flex; gap: 8px; z-index: 10;
+            }
+            .hero-dot {
+                width: 10px; height: 10px; border-radius: 50%;
+                background: rgba(255,255,255,.25); border: none; cursor: pointer;
+                transition: all .3s; padding: 0;
+            }
+            .hero-dot.active {
+                background: #818cf8; box-shadow: 0 0 8px rgba(129,140,248,.5);
+                width: 28px; border-radius: 5px;
             }
 
             /* ── Dashboard ── */
@@ -422,10 +460,13 @@ class ECommerceApp {
 
             /* ── Responsive ── */
             @media (max-width: 768px) {
-                .hero { flex-direction: column; text-align: center; padding: 32px 24px; }
+                .hero-slide { flex-direction: column; text-align: center; padding: 32px 24px; }
                 .hero-text p { max-width: 100%; }
                 .hero-img { width: 100%; max-width: 320px; height: 180px; }
                 .hero-text h1 { font-size: 28px; }
+                .hero-arrow { width: 32px; height: 32px; font-size: 14px; }
+                .hero-arrow.prev { left: 8px; }
+                .hero-arrow.next { right: 8px; }
                 .nav { flex-direction: column; gap: 12px; text-align: center; }
                 .form { margin: 24px 12px; padding: 32px 24px; }
                 .cart-footer { flex-direction: column; gap: 16px; text-align: center; }
@@ -741,21 +782,77 @@ class ECommerceApp {
         if (el) el.textContent = message;
     }
 
+    // ── Hero Slider Logic ──
+    initHeroSlider(slider, count) {
+        let current = 0;
+        const track = slider.querySelector('.hero-track');
+        const dots = slider.querySelectorAll('.hero-dot');
+        const go = (idx) => {
+            current = (idx + count) % count;
+            track.style.transform = `translateX(-${current * 100}%)`;
+            dots.forEach((d, i) => d.classList.toggle('active', i === current));
+        };
+        slider.querySelector('.hero-arrow.prev').addEventListener('click', () => { go(current - 1); resetAuto(); });
+        slider.querySelector('.hero-arrow.next').addEventListener('click', () => { go(current + 1); resetAuto(); });
+        dots.forEach(d => d.addEventListener('click', () => { go(+d.dataset.slide); resetAuto(); }));
+        // Auto-play
+        const startAuto = () => { this.heroSliderInterval = setInterval(() => go(current + 1), 5000); };
+        const resetAuto = () => { clearInterval(this.heroSliderInterval); startAuto(); };
+        startAuto();
+        // Pause on hover
+        slider.addEventListener('mouseenter', () => clearInterval(this.heroSliderInterval));
+        slider.addEventListener('mouseleave', startAuto);
+    }
+
     // ── Dashboard ──
     renderDashboard() {
         this.dashboardSection.innerHTML = '';
+        if (this.heroSliderInterval) { clearInterval(this.heroSliderInterval); this.heroSliderInterval = null; }
 
-        // Hero section
-        const hero = document.createElement('div');
-        hero.className = 'hero';
-        hero.innerHTML = `
-            <div class="hero-text">
-                <h1>Premium Tech,<br>Unbeatable Prices</h1>
-                <p>Discover our curated selection of the latest electronics. From powerful laptops to sleek wearables - everything you need, all in one place.</p>
+        // Hero slider
+        const heroSlides = [
+            {
+                title: 'Premium Tech,<br>Unbeatable Prices',
+                desc: 'Discover our curated selection of the latest electronics. From powerful laptops to sleek wearables — everything you need, all in one place.',
+                img: 'laptop.avif',
+                alt: 'Featured Laptop'
+            },
+            {
+                title: 'Next-Gen Phones,<br>Now Available',
+                desc: 'Experience blazing performance and stunning displays. Upgrade to the latest smartphones with cutting-edge cameras and all-day battery life.',
+                img: 'phone.png',
+                alt: 'Featured Phone'
+            },
+            {
+                title: 'Smart Wearables,<br>Smarter You',
+                desc: 'Track your fitness, stay connected, and look great doing it. Our smartwatch collection combines style with powerful health insights.',
+                img: 'smartwatch.png',
+                alt: 'Featured Smartwatch'
+            }
+        ];
+
+        const slider = document.createElement('div');
+        slider.className = 'hero-slider';
+        slider.innerHTML = `
+            <div class="hero-track">
+                ${heroSlides.map(s => `
+                    <div class="hero-slide">
+                        <div class="hero-text">
+                            <h1>${s.title}</h1>
+                            <p>${s.desc}</p>
+                        </div>
+                        <img class="hero-img" src="${s.img}" alt="${s.alt}">
+                    </div>
+                `).join('')}
             </div>
-            <img class="hero-img" src="laptop.avif" alt="Featured Laptop">
+            <button class="hero-arrow prev" aria-label="Previous slide">&#10094;</button>
+            <button class="hero-arrow next" aria-label="Next slide">&#10095;</button>
+            <div class="hero-dots">
+                ${heroSlides.map((_, i) => `<button class="hero-dot${i === 0 ? ' active' : ''}" data-slide="${i}"></button>`).join('')}
+            </div>
         `;
-        this.dashboardSection.appendChild(hero);
+        this.dashboardSection.appendChild(slider);
+        this.initHeroSlider(slider, heroSlides.length);
 
         // Products heading
         const title = document.createElement('h2');
